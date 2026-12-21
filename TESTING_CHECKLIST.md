@@ -21,6 +21,8 @@ Use fictional test records only. Never use real student contact details in the p
 - [ ] Confirm search and lost/found filters work.
 - [ ] Confirm a public report response does not include the private contact field.
 - [ ] Confirm unsupported, corrupt and oversized image uploads are rejected.
+- [ ] Confirm the expanded facility directory links open the relevant official CIT pages.
+- [ ] Confirm the report form blocks unsupported photo formats and files larger than 8 MB before upload.
 
 ## Known test limitations
 The ChatGPT execution environment could inspect Render deployment records and logs, but could not load the live Render pages through its web/browser path or make outbound HTTP requests from the container. Therefore the browser-only checks above are **not yet independently verified here**. The frontend build and backend health-check evidence are verified; do not present the entire checklist as passed.
