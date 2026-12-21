@@ -8,7 +8,8 @@
 - API health: https://campus360-ai-api-pnbh.onrender.com/health
 
 ## Features
-- CIT campus-level map and facility directory.
+- CIT campus-level map and an expanded directory of officially listed labs, digital library and Centres of Excellence, linked to CIT's source pages.
+- Report-form checks for supported image formats and the 8 MB upload limit before submission.
 - Lost/found report submission with optional JPG, PNG or WEBP image.
 - Searchable community reports.
 - Candidate matching based on text overlap, category, location and optional perceptual image hash.
