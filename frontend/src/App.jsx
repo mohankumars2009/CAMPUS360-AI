@@ -1,0 +1,83 @@
+import { useEffect, useMemo, useState } from 'react'
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet'
+import L from 'leaflet'
+
+const API = import.meta.env.VITE_API_BASE_URL || 'https://campus360-ai-api-pnbh.onrender.com'
+const places = [
+  { name: 'Main Academic Block', type: 'Academic', position: [12.8187, 80.0452], note: 'Academic and department facilities' },
+  { name: 'Library', type: 'Learning', position: [12.8182, 80.0445], note: 'Learning resources and study space' },
+  { name: 'Canteen', type: 'Food', position: [12.8178, 80.0458], note: 'Food and refreshments' },
+  { name: 'Sports Ground', type: 'Sports', position: [12.8195, 80.0460], note: 'Outdoor sports and recreation' },
+  { name: 'Administrative Office', type: 'Administration', position: [12.8189, 80.0440], note: 'Campus administration' },
+]
+const categories = ['Electronics', 'ID / Cards', 'Books', 'Accessories', 'Keys', 'Clothing', 'Other']
+const emptyForm = { kind: 'lost', title: '', category: 'Electronics', description: '', location: '', contact: '' }
+
+function App() {
+  const [tab, setTab] = useState('Explore')
+  const [reports, setReports] = useState([])
+  const [matches, setMatches] = useState([])
+  const [form, setForm] = useState(emptyForm)
+  const [image, setImage] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [query, setQuery] = useState('')
+  const [kindFilter, setKindFilter] = useState('all')
+  const [apiState, setApiState] = useState('checking')
+
+  async function loadData() {
+    try {
+      const [r, m, h] = await Promise.all([fetch(API + '/reports'), fetch(API + '/matches'), fetch(API + '/health')])
+      if (!r.ok || !m.ok || !h.ok) throw new Error('API request failed')
+      setReports(await r.json()); setMatches(await m.json()); setApiState('online')
+    } catch { setApiState('offline') }
+  }
+  useEffect(() => { loadData(); const t = setInterval(loadData, 30000); return () => clearInterval(t) }, [])
+
+  const filtered = useMemo(() => reports.filter(r => (kindFilter === 'all' || r.kind === kindFilter) && (r.title + ' ' + r.description + ' ' + r.location).toLowerCase().includes(query.toLowerCase())), [reports, kindFilter, query])
+  const update = (key, value) => setForm(old => ({ ...old, [key]: value }))
+
+  async function submitReport(e) {
+    e.preventDefault(); setBusy(true); setNotice('')
+    const data = new FormData()
+    Object.entries(form).forEach(([k,v]) => data.append(k, v))
+    if (image) data.append('image', image)
+    try {
+      const res = await fetch(API + '/reports', { method: 'POST', body: data })
+      const payload = await res.json()
+      if (!res.ok) throw new Error(payload.detail || 'Could not submit report')
+      setNotice('Report submitted successfully. Potential matches will appear in the dashboard.')
+      setForm(emptyForm); setImage(null); await loadData(); setTab('Reports')
+    } catch (err) { setNotice(err.message + '. Please check your connection and try again.') }
+    finally { setBusy(false) }
+  }
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <a className="brand" href="#"><span className="brand-mark">C</span><span>CAMPUS<span className="brand-light">360</span><small>AI · CIT CHENNAI</small></span></a>
+      <div className="side-label">WORKSPACE</div>
+      {['Explore','Reports','Matches','Submit report'].map((item,i) => <button key={item} className={'nav-item '+(tab===item?'active':'')} onClick={()=>setTab(item)}><span>{['⌖','▤','✧','＋'][i]}</span>{item}</button>)}
+      <div className="side-bottom"><div className="campus-chip"><span className="pulse"></span><div><b>Campus network</b><small>Chennai Institute of Technology</small></div></div><small className="version">HACKATHON EDITION · 2026</small></div>
+    </aside>
+    <main className="main">
+      <header className="topbar"><div className="breadcrumb">CIT Chennai <span>/</span> {tab}</div><div className="top-right"><span className={'api-status '+apiState}><i></i> API {apiState}</span><div className="avatar">C</div></div></header>
+      <div className="content">
+        <section className="welcome"><div><div className="eyebrow">YOUR CAMPUS, CONNECTED</div><h1>{tab === 'Explore' ? 'Explore your campus.' : tab === 'Reports' ? 'Lost & found reports.' : tab === 'Matches' ? 'Potential matches.' : 'Report an item.'}</h1><p>One place to discover CIT facilities and help lost belongings find their way home.</p></div><div className="date-pill">✦ &nbsp; CAMPUS360 AI</div></section>
+        <section className="stats">
+          <div className="stat-card"><span className="stat-icon blue">⌖</span><div><small>CAMPUS FACILITIES</small><strong>{places.length}</strong><em>Directory locations</em></div></div>
+          <div className="stat-card"><span className="stat-icon orange">▤</span><div><small>ACTIVE REPORTS</small><strong>{reports.length}</strong><em>Lost and found items</em></div></div>
+          <div className="stat-card"><span className="stat-icon green">✧</span><div><small>POTENTIAL MATCHES</small><strong>{matches.length}</strong><em>AI-assisted suggestions</em></div></div>
+        </section>
+        {tab === 'Explore' && <div className="explore-grid">
+          <section className="panel map-panel"><div className="panel-head"><div><h2>Campus explorer</h2><p>Explore key campus facilities</p></div><span className="map-tag">OPEN MAP ↗</span></div><div className="map-wrap"><MapContainer center={[12.8186,80.0450]} zoom={17} scrollWheelZoom={false} className="map"><TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />{places.map(p=><Marker key={p.name} position={p.position} icon={L.divIcon({className:'pin-wrap',html:'<div class="map-pin"></div>',iconSize:[22,22],iconAnchor:[11,11]})}><Popup><b>{p.name}</b><br/>{p.note}<br/><small>Approximate demo location</small></Popup></Marker>)}</MapContainer><div className="map-disclaimer">Approximate demo map · verify facility pins with CIT</div></div></section>
+          <section className="panel directory"><div className="panel-head"><div><h2>Campus directory</h2><p>Quick access to facilities</p></div><span className="count">{places.length} PLACES</span></div><div className="place-list">{places.map((p,i)=><div className="place" key={p.name}><span className="place-icon">{['▦','▤','☕','⚽','⌂'][i]}</span><div><b>{p.name}</b><small>{p.type} · {p.note}</small></div><span className="arrow">↗</span></div>)}</div><button className="text-button" onClick={()=>setTab('Submit report')}>Report a lost or found item <span>→</span></button></section>
+        </div>}
+        {tab === 'Submit report' && <section className="panel form-panel"><div className="panel-head"><div><h2>Create a report</h2><p>Share enough detail to help the right person identify the item.</p></div><span className="count">NEW REPORT</span></div><form onSubmit={submitReport} className="report-form"><div className="kind-switch"><button type="button" className={form.kind==='lost'?'selected':''} onClick={()=>update('kind','lost')}>I lost something</button><button type="button" className={form.kind==='found'?'selected':''} onClick={()=>update('kind','found')}>I found something</button></div><label>Item name<input required value={form.title} onChange={e=>update('title',e.target.value)} placeholder="e.g. Black wireless earbuds"/></label><div className="form-row"><label>Category<select value={form.category} onChange={e=>update('category',e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Where was it {form.kind==='lost'?'lost':'found'}?<input required value={form.location} onChange={e=>update('location',e.target.value)} placeholder="e.g. Library, Block A"/></label></div><label>Description<textarea required rows="4" value={form.description} onChange={e=>update('description',e.target.value)} placeholder="Color, brand, identifying marks, approximate time..."/></label><div className="form-row"><label>Contact (optional)<input value={form.contact} onChange={e=>update('contact',e.target.value)} placeholder="Email or phone for staff follow-up"/></label><label>Photo (optional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setImage(e.target.files?.[0]||null)}/><small>JPG, PNG or WEBP · Max 8 MB</small></label></div><button className="primary-button" disabled={busy}>{busy?'Submitting…':'Submit report →'}</button>{notice && <div className="notice">{notice}</div>}</form></section>}
+        {tab === 'Reports' && <section className="panel table-panel"><div className="panel-head"><div><h2>Community reports</h2><p>Recent lost and found submissions</p></div><button className="primary-button small" onClick={()=>setTab('Submit report')}>＋ New report</button></div><div className="filters"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search item, details or location…"/><select value={kindFilter} onChange={e=>setKindFilter(e.target.value)}><option value="all">All reports</option><option value="lost">Lost items</option><option value="found">Found items</option></select></div><div className="report-list">{filtered.length===0?<div className="empty">No reports yet. Be the first to submit one.</div>:filtered.map(r=><article className="report-row" key={r.id}><div className={'report-symbol '+r.kind}>{r.kind==='lost'?'?':'✓'}</div><div className="report-info"><b>{r.title}</b><small>{r.category} · {r.location}</small><p>{r.description}</p></div><span className={'kind-badge '+r.kind}>{r.kind}</span></article>)}</div></section>}
+        {tab === 'Matches' && <section className="panel table-panel"><div className="panel-head"><div><h2>AI-assisted suggestions</h2><p>Ranked using description, category, location and optional image similarity.</p></div><span className="count">HUMAN REVIEW REQUIRED</span></div>{matches.length===0?<div className="empty">No potential matches yet. New lost and found reports will be compared automatically.</div>:matches.map(m=><article className="match-card" key={m.id}><div className="match-score">{Math.round(m.score*100)}<small>%</small></div><div className="match-details"><div className="match-pair"><div><small>LOST</small><b>{m.lost.title}</b><span>{m.lost.location}</span></div><span className="match-arrow">↔</span><div><small>FOUND</small><b>{m.found.title}</b><span>{m.found.location}</span></div></div><p>{m.reason}</p><small className="human-note">Suggestion only · staff must verify ownership before handover.</small></div></article>)}</section>}
+        <footer>Built for CIT Chennai · CAMPUS360 AI <span>Privacy-first · Human-verified recovery</span></footer>
+      </div>
+    </main>
+  </div>
+}
+export default App
